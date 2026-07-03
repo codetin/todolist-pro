@@ -56,7 +56,7 @@
     const cls = ['todo-item'];
     if (todo.completed) cls.push('completed');
     if (todo.important) cls.push('important');
-    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}">
+    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}" draggable="true">
       <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-actions">
@@ -150,6 +150,43 @@
     startEdit(Number(item.dataset.id), span);
   }
 
+  let draggedId = null;
+
+  function clearDragOver() {
+    document.querySelectorAll('.todo-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+  }
+
+  function onDragStart(e) {
+    const item = e.target.closest('.todo-item');
+    if (!item) return;
+    draggedId = Number(item.dataset.id);
+    item.classList.add('dragging');
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function onDragOver(e) {
+    const item = e.target.closest('.todo-item');
+    if (!item || draggedId == null) return;
+    e.preventDefault();
+    clearDragOver();
+    if (Number(item.dataset.id) !== draggedId) item.classList.add('drag-over');
+  }
+
+  function onDrop(e) {
+    const item = e.target.closest('.todo-item');
+    if (!item || draggedId == null) return;
+    e.preventDefault();
+    const targetId = Number(item.dataset.id);
+    setTodos(T.reorder(todos, draggedId, targetId));
+    draggedId = null;
+  }
+
+  function onDragEnd() {
+    draggedId = null;
+    clearDragOver();
+    document.querySelectorAll('.todo-item.dragging').forEach(el => el.classList.remove('dragging'));
+  }
+
   // --- host messages ---
   window.addEventListener('message', (e) => {
     const m = e.data;
@@ -187,6 +224,11 @@
     $('clearCompleted').addEventListener('click', onClearCompleted);
     $('content').addEventListener('click', onContentClick);
     $('content').addEventListener('dblclick', onContentDblClick);
+    const content = $('content');
+    content.addEventListener('dragstart', onDragStart);
+    content.addEventListener('dragover', onDragOver);
+    content.addEventListener('drop', onDrop);
+    content.addEventListener('dragend', onDragEnd);
   }
 
   init();
