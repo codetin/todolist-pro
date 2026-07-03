@@ -108,6 +108,44 @@
     else if (act === 'delete') setTodos(T.deleteTodo(todos, id));
   }
 
+  function startEdit(id, span) {
+    const todo = todos.find(t => t.id === id);
+    if (!todo) return;
+    const item = span.closest('.todo-item');
+    if (item) item.draggable = false; // 编辑期间禁用拖拽
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'edit-input';
+    input.value = todo.text;
+    input.maxLength = 200;
+
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      if (save) setTodos(T.editText(todos, id, input.value));
+      else render();
+    };
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+
+  function onContentDblClick(e) {
+    const span = e.target.closest('.todo-text');
+    if (!span) return;
+    const item = span.closest('.todo-item');
+    if (item.classList.contains('completed')) return; // 已完成不编辑
+    startEdit(Number(item.dataset.id), span);
+  }
+
   // --- host messages ---
   window.addEventListener('message', (e) => {
     const m = e.data;
@@ -144,6 +182,7 @@
     $('todoInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addTodo(); });
     $('clearCompleted').addEventListener('click', onClearCompleted);
     $('content').addEventListener('click', onContentClick);
+    $('content').addEventListener('dblclick', onContentDblClick);
   }
 
   init();
