@@ -139,9 +139,11 @@
   }
 
   function onContentDblClick(e) {
+    if (!loaded) return; // 初始加载完成前不进入编辑，避免竞态
     const span = e.target.closest('.todo-text');
     if (!span) return;
     const item = span.closest('.todo-item');
+    if (!item) return;
     if (item.classList.contains('completed')) return; // 已完成不编辑
     startEdit(Number(item.dataset.id), span);
   }
