@@ -25,7 +25,30 @@
     return { total: todos.length, completed: todos.filter(t => t.completed).length };
   }
 
-  const api = { addTodo, toggleCompleted, editText, deleteTodo, stats };
+  function normalize(todos) {
+    if (!Array.isArray(todos)) return [];
+    return todos
+      .filter(t => t && typeof t === 'object' && t.id != null && typeof t.text === 'string')
+      .map(t => ({
+        id: t.id,
+        text: t.text,
+        completed: !!t.completed,
+        important: !!t.important,
+        createdAt: typeof t.createdAt === 'string' ? t.createdAt : ''
+      }));
+  }
+
+  function incompleteView(todos) {
+    return todos
+      .filter(t => !t.completed)
+      .sort((a, b) => (b.important ? 1 : 0) - (a.important ? 1 : 0));
+  }
+
+  function completeView(todos) {
+    return todos.filter(t => t.completed);
+  }
+
+  const api = { addTodo, toggleCompleted, editText, deleteTodo, stats, normalize, incompleteView, completeView };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
