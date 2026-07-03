@@ -48,7 +48,28 @@
     return todos.filter(t => t.completed);
   }
 
-  const api = { addTodo, toggleCompleted, editText, deleteTodo, stats, normalize, incompleteView, completeView };
+  function toggleImportant(todos, id) {
+    return todos.map(t => (t.id === id ? { ...t, important: !t.important } : t));
+  }
+
+  function clearCompleted(todos) {
+    return todos.filter(t => !t.completed);
+  }
+
+  function reorder(todos, draggedId, targetId) {
+    if (draggedId === targetId) return todos;
+    const dragged = todos.find(t => t.id === draggedId);
+    const target = todos.find(t => t.id === targetId);
+    if (!dragged || !target) return todos;
+    if (dragged.completed !== target.completed) return todos;
+    if (!!dragged.important !== !!target.important) return todos;
+    const arr = todos.filter(t => t.id !== draggedId);
+    const targetIndex = arr.findIndex(t => t.id === targetId);
+    arr.splice(targetIndex, 0, dragged);
+    return arr;
+  }
+
+  const api = { addTodo, toggleCompleted, editText, deleteTodo, stats, normalize, incompleteView, completeView, toggleImportant, clearCompleted, reorder };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
