@@ -1,0 +1,35 @@
+{
+  "name": "todolist-pro",
+  "displayName": "TodoList Pro - 分组待办清单",
+  "description": "Microsoft To Do 风格的侧边栏待办：未完成/已完成分组、双击编辑、标星置顶、拖拽排序，按项目存储。",
+  "version": "0.1.0",
+  "publisher": "self",
+  "license": "MIT",
+  "engines": { "vscode": "^1.60.0" },
+  "categories": ["Other"],
+  "keywords": ["todo", "todolist", "task", "待办", "任务管理"],
+  "icon": "icon/todolist-logo.png",
+  "activationEvents": ["onView:todolistView"],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "todolist-sidebar", "title": "待办事项", "icon": "$(checklist)" }
+      ]
+    },
+    "views": {
+      "todolist-sidebar": [
+        { "type": "webview", "id": "todolistView", "name": "我的待办" }
+      ]
+    },
+    "commands": [
+      { "command": "todolist.refresh", "title": "刷新待办事项", "icon": "$(refresh)" }
+    ]
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.60.0"
+  }
+}
