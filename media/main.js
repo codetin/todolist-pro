@@ -1,5 +1,135 @@
 (function () {
+  'use strict';
   const vscode = acquireVsCodeApi();
-  vscode.postMessage({ type: 'loadTodos' });
-  window.addEventListener('message', () => {});
+  const T = window.TodoLogic;
+
+  let todos = [];
+  let collapsed = false; // 已完成组是否折叠
+  let seq = 0;
+
+  const $ = (id) => document.getElementById(id);
+
+  function newId() {
+    seq = (seq + 1) % 1000;
+    return Date.now() * 1000 + seq;
+  }
+
+  function persistState() {
+    vscode.setState({ todos, collapsed });
+  }
+
+  function setTodos(next) {
+    todos = next;
+    persistState();
+    vscode.postMessage({ type: 'saveTodos', todos });
+    render();
+  }
+
+  function escapeHtml(text) {
+    const d = document.createElement('div');
+    d.textContent = text;
+    return d.innerHTML;
+  }
+
+  // --- actions ---
+  function addTodo() {
+    const input = $('todoInput');
+    const next = T.addTodo(todos, input.value, newId(), new Date().toISOString());
+    if (next !== todos) {
+      input.value = '';
+      input.focus();
+      setTodos(next);
+    }
+  }
+
+  function onClearCompleted() {
+    setTodos(T.clearCompleted(todos));
+  }
+
+  // --- render ---
+  function rowHtml(todo) {
+    const cls = ['todo-item'];
+    if (todo.completed) cls.push('completed');
+    if (todo.important) cls.push('important');
+    return `<li class="${cls.join(' ')}" data-id="${todo.id}">
+      <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
+      <span class="todo-text">${escapeHtml(todo.text)}</span>
+      <div class="todo-actions">
+        <button class="btn-delete" data-act="delete" title="删除">🗑</button>
+      </div>
+    </li>`;
+  }
+
+  function render() {
+    const s = T.stats(todos);
+    $('totalCount').textContent = s.total;
+    $('completedCount').textContent = s.completed;
+    $('clearCompleted').disabled = s.completed === 0;
+
+    const content = $('content');
+    if (todos.length === 0) {
+      content.innerHTML = '<div class="empty-state">暂无待办事项<br><small>开始添加第一个任务吧！</small></div>';
+      return;
+    }
+
+    const incomplete = T.incompleteView(todos);
+    const complete = T.completeView(todos);
+
+    let html = `<ul class="todo-list" id="incompleteList">${incomplete.map(rowHtml).join('')}</ul>`;
+    if (complete.length) {
+      html += `<div class="group-header" id="completedHeader">
+        <span class="chevron">${collapsed ? '▸' : '▾'}</span> 已完成 (${complete.length})
+      </div>`;
+      if (!collapsed) {
+        html += `<ul class="todo-list completed-list" id="completedList">${complete.map(rowHtml).join('')}</ul>`;
+      }
+    }
+    content.innerHTML = html;
+  }
+
+  // --- events (delegation on #content) ---
+  function onContentClick(e) {
+    if (e.target.closest('#completedHeader')) {
+      collapsed = !collapsed;
+      persistState();
+      render();
+      return;
+    }
+    const item = e.target.closest('.todo-item');
+    if (!item) return;
+    const id = Number(item.dataset.id);
+    const act = e.target.dataset.act;
+    if (act === 'toggle') setTodos(T.toggleCompleted(todos, id));
+    else if (act === 'delete') setTodos(T.deleteTodo(todos, id));
+  }
+
+  // --- host messages ---
+  window.addEventListener('message', (e) => {
+    const m = e.data;
+    if (m.type === 'loadedTodos') {
+      todos = T.normalize(m.todos);
+      persistState();
+      render();
+    } else if (m.type === 'noWorkspace') {
+      $('noWorkspace').hidden = false;
+    }
+  });
+
+  // --- init ---
+  function init() {
+    const state = vscode.getState();
+    if (state) {
+      todos = Array.isArray(state.todos) ? state.todos : [];
+      collapsed = !!state.collapsed;
+      render();
+    }
+    vscode.postMessage({ type: 'loadTodos' });
+
+    $('addBtn').addEventListener('click', addTodo);
+    $('todoInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addTodo(); });
+    $('clearCompleted').addEventListener('click', onClearCompleted);
+    $('content').addEventListener('click', onContentClick);
+  }
+
+  init();
 })();
