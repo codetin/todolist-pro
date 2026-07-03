@@ -60,6 +60,7 @@
       <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-actions">
+        <button class="btn-star" data-act="star" title="标为重要">${todo.important ? '★' : '☆'}</button>
         <button class="btn-delete" data-act="delete" title="删除">🗑</button>
       </div>
     </li>`;
@@ -106,6 +107,7 @@
     const act = e.target.dataset.act;
     if (act === 'toggle') setTodos(T.toggleCompleted(todos, id));
     else if (act === 'delete') setTodos(T.deleteTodo(todos, id));
+    else if (act === 'star') setTodos(T.toggleImportant(todos, id));
   }
 
   function startEdit(id, span) {
