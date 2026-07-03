@@ -501,9 +501,9 @@ Expected: FAIL —— `T.normalize is not a function`（crud 用例仍通过）�
   function normalize(todos) {
     if (!Array.isArray(todos)) return [];
     return todos
-      .filter(t => t && typeof t === 'object' && t.id != null && typeof t.text === 'string')
+      .filter(t => t && typeof t === 'object' && t.id != null && Number.isFinite(Number(t.id)) && typeof t.text === 'string')
       .map(t => ({
-        id: t.id,
+        id: Number(t.id),
         text: t.text,
         completed: !!t.completed,
         important: !!t.important,
@@ -709,9 +709,12 @@ git commit -m "feat: add important toggle, clearCompleted, drag reorder logic"
   }
 
   function escapeHtml(text) {
-    const d = document.createElement('div');
-    d.textContent = text;
-    return d.innerHTML;
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   // --- actions ---
@@ -734,7 +737,7 @@ git commit -m "feat: add important toggle, clearCompleted, drag reorder logic"
     const cls = ['todo-item'];
     if (todo.completed) cls.push('completed');
     if (todo.important) cls.push('important');
-    return `<li class="${cls.join(' ')}" data-id="${todo.id}">
+    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}">
       <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-actions">
@@ -1046,9 +1049,11 @@ git commit -m "feat: render grouped todo list with add/complete/delete/clear + c
   }
 
   function onContentDblClick(e) {
+    if (!loaded) return; // 初始加载完成前不进入编辑，避免竞态
     const span = e.target.closest('.todo-text');
     if (!span) return;
     const item = span.closest('.todo-item');
+    if (!item) return;
     if (item.classList.contains('completed')) return; // 已完成不编辑
     startEdit(Number(item.dataset.id), span);
   }
@@ -1101,7 +1106,7 @@ git commit -m "feat: double-click inline editing of task text"
     const cls = ['todo-item'];
     if (todo.completed) cls.push('completed');
     if (todo.important) cls.push('important');
-    return `<li class="${cls.join(' ')}" data-id="${todo.id}">
+    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}">
       <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-actions">
@@ -1160,9 +1165,9 @@ git commit -m "feat: star (important) toggle with pin-to-top"
 
 - [ ] **Step 1: 让任务行可拖拽**
 
-把 Task 7 版 `rowHtml` 的 `<li class="${cls.join(' ')}" data-id="${todo.id}">` 改为带 `draggable`：
+把 Task 7 版 `rowHtml` 的 `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}">` 改为带 `draggable`：
 ```js
-    return `<li class="${cls.join(' ')}" data-id="${todo.id}" draggable="true">
+    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}" draggable="${todo.completed ? 'false' : 'true'}">
 ```
 （其余内容不变。）
 
