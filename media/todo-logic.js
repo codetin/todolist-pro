@@ -28,9 +28,9 @@
   function normalize(todos) {
     if (!Array.isArray(todos)) return [];
     return todos
-      .filter(t => t && typeof t === 'object' && t.id != null && typeof t.text === 'string')
+      .filter(t => t && typeof t === 'object' && t.id != null && Number.isFinite(Number(t.id)) && typeof t.text === 'string')
       .map(t => ({
-        id: t.id,
+        id: Number(t.id),
         text: t.text,
         completed: !!t.completed,
         important: !!t.important,

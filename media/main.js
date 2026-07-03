@@ -56,7 +56,7 @@
     const cls = ['todo-item'];
     if (todo.completed) cls.push('completed');
     if (todo.important) cls.push('important');
-    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}" draggable="true">
+    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}" draggable="${todo.completed ? 'false' : 'true'}">
       <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-actions">

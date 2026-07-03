@@ -49,3 +49,15 @@ test('completeView 仅返回已完成项，保持数组顺序', () => {
   const out = T.completeView([{ id: 1, completed: true }, { id: 2, completed: false }, { id: 3, completed: true }]);
   assert.deepStrictEqual(out.map(t => t.id), [1, 3]);
 });
+
+test('normalize coerces a numeric-string id to a number', () => {
+  const out = T.normalize([{ id: '7', text: 'x' }]);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].id, 7);
+  assert.strictEqual(typeof out[0].id, 'number');
+});
+
+test('normalize drops an entry whose id is non-numeric', () => {
+  const out = T.normalize([{ id: 'abc', text: 'y' }, { id: 3, text: 'z' }]);
+  assert.deepStrictEqual(out.map(t => t.id), [3]);
+});
