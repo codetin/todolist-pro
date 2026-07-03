@@ -6,6 +6,7 @@
   let todos = [];
   let collapsed = false; // 已完成组是否折叠
   let seq = 0;
+  let loaded = false;    // 初始 loadTodos 回包到达前，禁止写文件/接受本地改动
 
   const $ = (id) => document.getElementById(id);
 
@@ -19,6 +20,7 @@
   }
 
   function setTodos(next) {
+    if (!loaded) return; // 初始加载完成前不接受改动，避免竞态覆盖
     todos = next;
     persistState();
     vscode.postMessage({ type: 'saveTodos', todos });
@@ -51,7 +53,7 @@
     const cls = ['todo-item'];
     if (todo.completed) cls.push('completed');
     if (todo.important) cls.push('important');
-    return `<li class="${cls.join(' ')}" data-id="${todo.id}">
+    return `<li class="${cls.join(' ')}" data-id="${escapeHtml(String(todo.id))}">
       <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-actions">
@@ -107,10 +109,18 @@
   window.addEventListener('message', (e) => {
     const m = e.data;
     if (m.type === 'loadedTodos') {
-      todos = T.normalize(m.todos);
-      persistState();
-      render();
+      if (!loaded) {
+        todos = T.normalize(m.todos);
+        loaded = true;
+        persistState();
+        render();
+        $('addBtn').disabled = false;
+        $('todoInput').disabled = false;
+      }
     } else if (m.type === 'noWorkspace') {
+      loaded = true;
+      $('addBtn').disabled = false;
+      $('todoInput').disabled = false;
       $('noWorkspace').hidden = false;
     }
   });
@@ -123,6 +133,8 @@
       collapsed = !!state.collapsed;
       render();
     }
+    $('addBtn').disabled = true;
+    $('todoInput').disabled = true;
     vscode.postMessage({ type: 'loadTodos' });
 
     $('addBtn').addEventListener('click', addTodo);
