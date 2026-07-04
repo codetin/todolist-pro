@@ -1,0 +1,9 @@
+.vscode/**
+test/**
+docs/**
+**/*.test.js
+CLAUDE.md
+.gitignore
+.git/**
+**/.DS_Store
+*.vsix

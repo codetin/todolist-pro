@@ -10,6 +10,9 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const STAR_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
+  const TRASH_SVG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>';
+
   function newId() {
     seq = (seq + 1) % 1000;
     return Date.now() * 1000 + seq;
@@ -60,8 +63,8 @@
       <div class="todo-checkbox" data-act="toggle" title="标记完成"></div>
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-actions">
-        <button class="btn-star" data-act="star" title="标为重要">${todo.important ? '★' : '☆'}</button>
-        <button class="btn-delete" data-act="delete" title="删除">🗑</button>
+        <button class="btn-star" data-act="star" title="${todo.important ? '取消重要' : '标为重要'}">${STAR_SVG}</button>
+        <button class="btn-delete" data-act="delete" title="删除">${TRASH_SVG}</button>
       </div>
     </li>`;
   }
@@ -104,7 +107,8 @@
     const item = e.target.closest('.todo-item');
     if (!item) return;
     const id = Number(item.dataset.id);
-    const act = e.target.dataset.act;
+    const actEl = e.target.closest('[data-act]');
+    const act = actEl ? actEl.dataset.act : null;
     if (act === 'toggle') setTodos(T.toggleCompleted(todos, id));
     else if (act === 'delete') setTodos(T.deleteTodo(todos, id));
     else if (act === 'star') setTodos(T.toggleImportant(todos, id));
@@ -146,7 +150,6 @@
     if (!span) return;
     const item = span.closest('.todo-item');
     if (!item) return;
-    if (item.classList.contains('completed')) return; // 已完成不编辑
     startEdit(Number(item.dataset.id), span);
   }
 

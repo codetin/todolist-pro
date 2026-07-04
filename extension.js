@@ -99,7 +99,6 @@ class TodoListViewProvider {
 </head>
 <body>
   <div class="widget-header">
-    <h1>我的待办</h1>
     <div class="stats">
       <span>总计 <strong id="totalCount">0</strong></span>
       <span class="completed-stat">完成 <strong id="completedCount">0</strong></span>

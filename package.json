@@ -9,12 +9,15 @@
   "categories": ["Other"],
   "keywords": ["todo", "todolist", "task", "待办", "任务管理"],
   "icon": "icon/todolist-logo.png",
+  "repository": { "type": "git", "url": "https://github.com/gcfkhy/todolist-pro.git" },
+  "bugs": { "url": "https://github.com/gcfkhy/todolist-pro/issues" },
+  "homepage": "https://github.com/gcfkhy/todolist-pro#readme",
   "activationEvents": ["onView:todolistView"],
   "main": "./extension.js",
   "contributes": {
     "viewsContainers": {
       "activitybar": [
-        { "id": "todolist-sidebar", "title": "待办事项", "icon": "$(checklist)" }
+        { "id": "todolist-sidebar", "title": "我的待办", "icon": "$(checklist)" }
       ]
     },
     "views": {

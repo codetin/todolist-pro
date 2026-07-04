@@ -8,145 +8,161 @@ body {
   overflow-x: hidden;
 }
 
+/* ---- header ---- */
 .widget-header {
-  padding: 14px 16px;
-  background: var(--vscode-sideBarSectionHeader-background);
+  padding: 10px 12px;
   border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border);
 }
-.widget-header h1 {
-  font-size: 14px; font-weight: 600; margin-bottom: 10px;
-  color: var(--vscode-sideBarTitle-foreground);
-  display: flex; align-items: center; gap: 8px;
+.stats { display: flex; gap: 8px; font-size: 11px; }
+.stats span {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 10px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  border: 1px solid var(--vscode-widget-border, transparent);
+  color: var(--vscode-descriptionForeground);
 }
-.widget-header h1::before {
-  content: '\2713';
-  width: 18px; height: 18px; line-height: 18px; text-align: center;
-  background: var(--vscode-button-background); color: var(--vscode-button-foreground);
-  border-radius: 3px; font-size: 12px;
-}
-.stats { display: flex; gap: 16px; font-size: 12px; color: var(--vscode-descriptionForeground); }
-.stats strong { color: var(--vscode-charts-blue); font-weight: 600; }
+.stats strong { color: var(--vscode-charts-blue); font-weight: 600; font-size: 12px; }
 .stats .completed-stat strong { color: var(--vscode-charts-green); }
 
+/* ---- no workspace ---- */
 .no-workspace {
-  padding: 8px 16px; font-size: 12px;
+  margin: 10px 10px 0; padding: 8px 12px; font-size: 12px; border-radius: 6px;
   color: var(--vscode-inputValidation-warningForeground, var(--vscode-descriptionForeground));
   background: var(--vscode-inputValidation-warningBackground, transparent);
-  border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border);
+  border: 1px solid var(--vscode-inputValidation-warningBorder, transparent);
 }
 
+/* ---- add ---- */
 .add-todo {
-  padding: 10px; display: flex; gap: 8px;
+  padding: 12px 12px 10px; display: flex; gap: 8px;
   border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border);
 }
 #todoInput {
-  flex: 1; padding: 6px 10px; font-size: 13px; outline: none; border-radius: 4px;
+  flex: 1; padding: 7px 11px; font-size: 13px; outline: none; border-radius: 6px;
   background: var(--vscode-input-background); color: var(--vscode-input-foreground);
-  border: 1px solid var(--vscode-input-border); font-family: var(--vscode-font-family);
+  border: 1px solid var(--vscode-input-border, transparent); font-family: var(--vscode-font-family);
+  transition: border-color 0.15s;
 }
 #todoInput::placeholder { color: var(--vscode-input-placeholderForeground); }
 #todoInput:focus { border-color: var(--vscode-focusBorder); }
 .btn-add {
-  padding: 6px 14px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; border-radius: 4px;
+  padding: 7px 15px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; border-radius: 6px;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground);
-  transition: background 0.2s;
+  transition: background 0.2s, transform 0.1s;
 }
 .btn-add:hover { background: var(--vscode-button-hoverBackground); }
-.btn-add:active { transform: scale(0.98); }
+.btn-add:active { transform: scale(0.97); }
 
+/* ---- list (flat rows) ---- */
 .todo-list { list-style: none; }
-.todo-list::-webkit-scrollbar { width: 8px; }
-.todo-list::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background); border-radius: 4px; }
-.todo-list::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground); }
 
 .todo-item {
-  padding: 10px 12px; min-height: 40px; display: flex; align-items: center; gap: 10px;
+  position: relative;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; min-height: 40px;
   border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border);
-  position: relative; cursor: default; transition: background 0.15s;
-  animation: slideIn 0.18s ease-out;
+  cursor: default;
+  transition: background 0.15s ease;
 }
 .todo-item:hover { background: var(--vscode-list-hoverBackground); }
-.todo-item.important { background: var(--vscode-list-inactiveSelectionBackground, transparent); }
 
+/* important: left accent bar */
+.todo-item.important::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--vscode-charts-yellow, var(--vscode-charts-orange));
+}
+
+/* checkbox (round) */
 .todo-checkbox {
-  width: 18px; height: 18px; flex-shrink: 0; border-radius: 4px; cursor: pointer;
-  border: 1.5px solid var(--vscode-checkbox-border);
+  width: 19px; height: 19px; flex-shrink: 0; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--vscode-checkbox-border, var(--vscode-descriptionForeground));
   background: var(--vscode-checkbox-background);
   display: flex; align-items: center; justify-content: center; transition: all 0.2s;
 }
-.todo-checkbox:hover { border-color: var(--vscode-checkbox-foreground); }
+.todo-checkbox:hover { border-color: var(--vscode-focusBorder); transform: scale(1.12); }
 .todo-item.completed .todo-checkbox {
   background: var(--vscode-inputOption-activeBackground);
   border-color: var(--vscode-inputOption-activeBorder);
 }
 .todo-item.completed .todo-checkbox::after {
-  content: '\2713'; color: var(--vscode-inputOption-activeForeground); font-size: 12px; font-weight: bold;
+  content: '\2713'; color: var(--vscode-inputOption-activeForeground);
+  font-size: 12px; font-weight: bold;
 }
 
+/* text */
 .todo-text {
-  flex: 1; font-size: 13px; line-height: 1.6; word-break: break-word; padding: 2px 0;
+  flex: 1; font-size: 13px; line-height: 1.5; word-break: break-word; padding: 2px 0;
   color: var(--vscode-foreground); cursor: text; user-select: none;
 }
 .todo-item.completed .todo-text { text-decoration: line-through; opacity: 0.55; }
 
 .edit-input {
-  flex: 1; font-size: 13px; padding: 2px 6px; border-radius: 3px; outline: none;
+  flex: 1; font-size: 13px; padding: 3px 8px; border-radius: 5px; outline: none;
   background: var(--vscode-input-background); color: var(--vscode-input-foreground);
   border: 1px solid var(--vscode-focusBorder); font-family: var(--vscode-font-family);
 }
 
-.todo-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }
+/* actions — unified star & delete (VS Code toolbar style) */
+.todo-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 0.15s; }
 .todo-item:hover .todo-actions { opacity: 1; }
 .btn-star, .btn-delete {
-  background: transparent; border: none; cursor: pointer; font-size: 13px; padding: 3px 6px; border-radius: 3px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0;
+  background: transparent; border: none; cursor: pointer; border-radius: 5px;
+  color: var(--vscode-icon-foreground, var(--vscode-descriptionForeground));
+  transition: color 0.15s, background 0.15s;
 }
-.btn-star { color: var(--vscode-descriptionForeground); }
+.btn-star .icon, .btn-delete .icon { width: 15px; height: 15px; display: block; pointer-events: none; }
+.btn-star:hover, .btn-delete:hover { background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground)); }
 .btn-star:hover { color: var(--vscode-charts-yellow, var(--vscode-charts-orange)); }
-.todo-item.important .btn-star { color: var(--vscode-charts-yellow, var(--vscode-charts-orange)); opacity: 1; }
+.btn-delete:hover { color: var(--vscode-errorForeground); }
+.todo-item.important .btn-star { color: var(--vscode-charts-yellow, var(--vscode-charts-orange)); }
+.todo-item.important .btn-star .icon { fill: currentColor; }
 .todo-item.important .todo-actions { opacity: 1; }
-.btn-delete { color: var(--vscode-errorForeground); }
-.btn-delete:hover {
-  background: var(--vscode-inputValidation-errorBackground);
-  color: var(--vscode-inputValidation-errorForeground);
-}
 
+/* completed group: no accent bar */
+.todo-item.completed::before { display: none; }
+
+/* group header */
 .group-header {
-  padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
-  color: var(--vscode-descriptionForeground);
+  padding: 12px 12px 4px; font-size: 11px; font-weight: 600; cursor: pointer;
+  color: var(--vscode-descriptionForeground); letter-spacing: 0.3px;
   display: flex; align-items: center; gap: 6px; user-select: none;
-  background: var(--vscode-sideBar-background);
-  border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border);
 }
 .group-header:hover { color: var(--vscode-foreground); }
-.chevron { display: inline-block; width: 12px; }
+.chevron { display: inline-block; width: 10px; transition: transform 0.15s; }
 
+/* drag */
 .todo-item.dragging { opacity: 0.4; }
-.todo-item.drag-over { border-top: 2px solid var(--vscode-focusBorder); }
+.todo-item.drag-over { box-shadow: inset 0 2px 0 0 var(--vscode-focusBorder); }
 
+/* footer */
 .widget-footer {
-  padding: 10px; text-align: center;
+  padding: 12px 10px; text-align: center;
   border-top: 1px solid var(--vscode-sideBarSectionHeader-border);
 }
 .btn-clear {
-  padding: 5px 12px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px;
+  padding: 6px 14px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 6px;
   background: transparent; color: var(--vscode-foreground);
-  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, transparent));
-  transition: all 0.2s;
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, var(--vscode-widget-border, transparent)));
+  transition: background 0.2s, color 0.2s, opacity 0.2s;
 }
 .btn-clear:hover:not(:disabled) {
   background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
 }
 .btn-clear:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* empty */
 .empty-state {
-  text-align: center; padding: 60px 20px; font-size: 13px; line-height: 1.6;
+  text-align: center; padding: 56px 20px; font-size: 13px; line-height: 1.6;
   color: var(--vscode-descriptionForeground);
 }
 .empty-state::before {
-  content: '\1F4CB'; display: block; font-size: 48px; margin-bottom: 12px; opacity: 0.3;
+  content: '\1F4CB'; display: block; font-size: 46px; margin-bottom: 12px; opacity: 0.3;
 }
 
-@keyframes slideIn {
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 1; transform: translateX(0); }
-}
+/* scrollbar */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground); }
