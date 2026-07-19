@@ -3,7 +3,7 @@
   "displayName": "TodoList Pro - 分组待办清单",
   "description": "Microsoft To Do 风格的侧边栏待办：未完成/已完成分组、双击编辑、标星置顶、拖拽排序，按项目存储。",
   "version": "0.1.0",
-  "publisher": "self",
+  "publisher": "TodoListPro",
   "license": "MIT",
   "engines": { "vscode": "^1.60.0" },
   "categories": ["Other"],
