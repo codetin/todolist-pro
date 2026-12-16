@@ -6,11 +6,11 @@ const T = require('./media/todo-logic');
 function activate(context) {
   const provider = new TodoListViewProvider(context.extensionUri);
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider('todolistView', provider)
+    vscode.window.registerWebviewViewProvider('todolistMaxView', provider)
   );
   context.subscriptions.push(
-    vscode.commands.registerCommand('todolist.refresh', () => provider.refresh()),
-    vscode.commands.registerCommand('todolist.addFromSelection', () => provider.addFromSelection())
+    vscode.commands.registerCommand('todolistMax.refresh', () => provider.refresh()),
+    vscode.commands.registerCommand('todolistMax.addFromSelection', () => provider.addFromSelection())
   );
 }
 
