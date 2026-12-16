@@ -4,7 +4,16 @@
   function addTodo(todos, text, id, createdAt) {
     const trimmed = String(text).trim();
     if (!trimmed) return todos;
-    return [{ id, text: trimmed, completed: false, important: false, createdAt }, ...todos];
+    return [{ id, text: trimmed, content: '', completed: false, important: false, createdAt }, ...todos];
+  }
+
+  function addFromSelection(todos, selection, source, id, createdAt) {
+    const title = selection === ''
+      ? `${source.name}:${source.line}`
+      : selection.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean).join(' ');
+    if (!title) return todos;
+    const [todo] = addTodo([], title, id, createdAt);
+    return [{ ...todo, source }, ...todos];
   }
 
   function toggleCompleted(todos, id) {
@@ -17,12 +26,22 @@
     return todos.map(t => (t.id === id ? { ...t, text: trimmed } : t));
   }
 
+  function editContent(todos, id, content) {
+    return todos.map(t => (t.id === id ? { ...t, content } : t));
+  }
+
   function deleteTodo(todos, id) {
     return todos.filter(t => t.id !== id);
   }
 
   function stats(todos) {
     return { total: todos.length, completed: todos.filter(t => t.completed).length };
+  }
+
+  function validSource(source) {
+    return source && typeof source.uri === 'string' && source.uri &&
+      typeof source.name === 'string' && source.name &&
+      Number.isSafeInteger(source.line) && source.line > 0;
   }
 
   function normalize(todos) {
@@ -32,6 +51,8 @@
       .map(t => ({
         id: Number(t.id),
         text: t.text,
+        content: typeof t.content === 'string' ? t.content : '',
+        ...(validSource(t.source) ? { source: { uri: t.source.uri, name: t.source.name, line: t.source.line } } : {}),
         completed: !!t.completed,
         important: !!t.important,
         createdAt: typeof t.createdAt === 'string' ? t.createdAt : ''
@@ -69,7 +90,7 @@
     return arr;
   }
 
-  const api = { addTodo, toggleCompleted, editText, deleteTodo, stats, normalize, incompleteView, completeView, toggleImportant, clearCompleted, reorder };
+  const api = { addTodo, addFromSelection, toggleCompleted, editText, editContent, deleteTodo, stats, normalize, incompleteView, completeView, toggleImportant, clearCompleted, reorder };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
