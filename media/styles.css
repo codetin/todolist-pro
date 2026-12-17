@@ -117,12 +117,18 @@ body {
 }
 .source-link:hover { color: var(--vscode-textLink-activeForeground); }
 .todo-content {
-  display: block; width: 100%; field-sizing: content; min-height: 54px; max-height: 45vh;
+  display: block; width: 100%; min-height: 54px; max-height: 45vh; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
   padding: 7px 9px; resize: vertical; border-radius: 5px; font: inherit; line-height: 1.5;
   background: var(--vscode-input-background); color: var(--vscode-input-foreground);
   border: 1px solid var(--vscode-input-border, transparent); outline: none;
 }
-.todo-content::placeholder { color: var(--vscode-input-placeholderForeground); }
+.todo-content:empty::before {
+  content: attr(data-placeholder); color: var(--vscode-input-placeholderForeground); pointer-events: none;
+}
+.todo-content img {
+  max-width: 100%; height: auto; vertical-align: middle; margin: 3px 0; border-radius: 4px;
+}
 .todo-content:focus { border-color: var(--vscode-focusBorder); }
 
 /* actions — unified star & delete (VS Code toolbar style) */

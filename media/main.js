@@ -5,6 +5,9 @@
 
   let todos = [];
   const expanded = new Set();
+  const previews = new Map();
+  let imageRoot = '';
+  let saveVersion = 0;
   let collapsed = false; // 已完成组是否折叠
   let seq = 0;
   let loaded = false;    // 初始 loadTodos 回包到达前，禁止写文件/接受本地改动
@@ -23,11 +26,24 @@
     vscode.setState({ todos, collapsed });
   }
 
-  function saveTodos(next) {
+  async function saveTodos(next) {
     if (!loaded) return; // 初始加载完成前不接受改动，避免竞态覆盖
     todos = next;
     persistState();
-    vscode.postMessage({ type: 'saveTodos', todos });
+    const version = ++saveVersion;
+    const uploads = [];
+    try {
+      for (const { images } of todos) {
+        for (const { file } of images || []) {
+          const preview = previews.get(file);
+          if (preview?.data) uploads.push({ name: file, bytes: await preview.data.arrayBuffer() });
+        }
+      }
+      // 连续失焦、标星等操作只提交最后一次快照。
+      if (version === saveVersion) vscode.postMessage({ type: 'saveTodos', todos, uploads });
+    } catch {
+      vscode.postMessage({ type: 'imageError' });
+    }
   }
 
   function setTodos(next) {
@@ -62,6 +78,26 @@
   }
 
   // --- render ---
+  function imageHtml(file) {
+    const url = previews.get(file)?.url || imageRoot + '/' + file;
+    return `<img src="${escapeHtml(url)}" data-file="${file}" draggable="false" alt="待办图片" loading="lazy">`;
+  }
+
+  function bodyHtml(todo) {
+    let html = '';
+    let start = 0;
+    for (const { file, offset } of todo.images || []) {
+      html += escapeHtml(todo.content.slice(start, offset)) + imageHtml(file);
+      start = offset;
+    }
+    html += escapeHtml(todo.content.slice(start));
+    if (!html) return '';
+    return html.split('\n').map((line, i) => {
+      const value = line || '<br>';
+      return i === 0 ? value : '<div>' + value + '</div>';
+    }).join('');
+  }
+
   function rowHtml(todo) {
     const cls = ['todo-item'];
     if (todo.completed) cls.push('completed');
@@ -78,13 +114,22 @@
         </div>
       </div>
       <div class="todo-details" ${open ? '' : 'hidden'}>
-        ${source ? `<button class="source-link" data-act="source" title="${escapeHtml(source.uri)}">${escapeHtml(source.name)}:${source.line}</button>` : ''}
-        <textarea class="todo-content" rows="2" aria-label="待办内容" placeholder="点击添加内容…">\n${escapeHtml(todo.content)}</textarea>
+        ${source ? `<button class="source-link" data-act="source" title="${escapeHtml(source.folder ? source.folder + '/' + source.uri.slice(2) : source.uri)}">${escapeHtml(source.name)}:${source.line}</button>` : ''}
+        <div class="todo-content" contenteditable="${loaded}" role="textbox" aria-multiline="true" aria-label="待办内容" data-placeholder="添加内容或粘贴图片…">${bodyHtml(todo)}</div>
       </div>
     </li>`;
   }
 
   function render() {
+    // 列表重绘后不再需要已删除或撤销的临时预览。
+    if (previews.size) {
+      const used = new Set(todos.flatMap(t => (t.images || []).map(img => img.file)));
+      for (const [name, preview] of previews) {
+        if (used.has(name)) continue;
+        URL.revokeObjectURL(preview.url);
+        previews.delete(name);
+      }
+    }
     const s = T.stats(todos);
     $('totalCount').textContent = s.total;
     $('completedCount').textContent = s.completed;
@@ -138,13 +183,63 @@
     }
   }
 
+  function onPaste(e) {
+    const editor = e.target.closest('.todo-content');
+    if (!loaded || !editor) return;
+    e.preventDefault();
+    // VS Code 可能通过 execCommand('paste') 转发快捷键，Chromium 会拒绝嵌套的编辑命令。
+    function insert(command, value) {
+      setTimeout(() => {
+        if (document.activeElement === editor && !document.execCommand(command, false, value)) {
+          vscode.postMessage({ type: 'imageError' });
+        }
+      }, 0);
+    }
+    const formats = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+    const files = Array.from(e.clipboardData.files).filter(f => formats[f.type]);
+    if (!files.length) {
+      // 剪贴板中的 HTML 不进入编辑器。
+      const text = e.clipboardData.getData('text/plain');
+      if (text) insert('insertText', text);
+      else if (e.clipboardData.files.length) vscode.postMessage({ type: 'imageError' });
+      return;
+    }
+    const html = files.map(data => {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      const name = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('') + '.' + formats[data.type];
+      previews.set(name, { url: URL.createObjectURL(data), data });
+      return imageHtml(name);
+    }).join('');
+    insert('insertHTML', html);
+  }
+
+  function readBody(editor) {
+    let content = '';
+    const images = [];
+    function visit(node) {
+      if (node.nodeType === Node.TEXT_NODE) content += node.data;
+      else if (node.nodeName === 'IMG') {
+        const file = node.dataset.file;
+        if (T.validImageFile(file)) images.push({ file, offset: content.length });
+      } else if (node.nodeName === 'BR') {
+        if (node.nextSibling && node.nextSibling.nodeName !== 'DIV') content += '\n';
+      } else {
+        if (node.nodeName === 'DIV' && node.previousSibling) content += '\n';
+        node.childNodes.forEach(visit);
+      }
+    }
+    editor.childNodes.forEach(visit);
+    return { content, images };
+  }
+
   function onContentBlur(e) {
     if (!loaded || !e.target.matches('.todo-content')) return;
     const id = Number(e.target.closest('.todo-item').dataset.id);
     const todo = todos.find(t => t.id === id);
     // 保留当前 DOM，否则失焦时重绘会吞掉下一次 click。
-    if (todo && todo.content !== e.target.value) {
-      saveTodos(T.editContent(todos, id, e.target.value));
+    const { content, images } = readBody(e.target);
+    if (todo && (todo.content !== content || JSON.stringify(todo.images || []) !== JSON.stringify(images))) {
+      saveTodos(T.editBody(todos, id, content, images));
     }
   }
 
@@ -233,6 +328,10 @@
   window.addEventListener('message', (e) => {
     const m = e.data;
     if (m.type === 'loadedTodos' && !loaded) {
+      imageRoot = m.imageRoot;
+      for (const [name, bytes] of m.temporaryImages) {
+        previews.set(name, { url: URL.createObjectURL(new Blob([bytes])) });
+      }
       todos = T.normalize(m.todos);
       loaded = true;
       persistState();
@@ -240,6 +339,18 @@
       $('addBtn').disabled = false;
       $('todoInput').disabled = false;
       $('noWorkspace').hidden = !m.noWorkspace;
+    } else if (m.type === 'imagesSaved') {
+      for (const name of m.names) {
+        const preview = previews.get(name);
+        if (!preview) continue;
+        delete preview.data;
+        if (!imageRoot) continue;
+        for (const img of document.querySelectorAll('.todo-content img')) {
+          if (img.dataset.file === name) img.src = imageRoot + '/' + name;
+        }
+        URL.revokeObjectURL(preview.url);
+        previews.delete(name);
+      }
     } else if (m.type === 'addTodo' && loaded) {
       const [todo] = T.normalize([m.todo]);
       if (!todo) return;
@@ -268,6 +379,26 @@
     $('content').addEventListener('click', onContentClick);
     $('content').addEventListener('dblclick', onContentDblClick);
     const content = $('content');
+    content.addEventListener('paste', onPaste);
+    content.addEventListener('keydown', e => {
+      if (e.target.matches('.todo-content') && (e.ctrlKey || e.metaKey) &&
+          !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        e.stopPropagation();
+        window.getSelection().selectAllChildren(e.target);
+      }
+    });
+    content.addEventListener('drop', e => {
+      if (e.target.closest('.todo-content')) e.preventDefault();
+    });
+    content.addEventListener('beforeinput', e => {
+      if (!e.target.matches('.todo-content')) return;
+      if (e.inputType.startsWith('format')) e.preventDefault();
+      if (e.inputType === 'insertLineBreak') {
+        e.preventDefault();
+        document.execCommand('insertParagraph');
+      }
+    });
     content.addEventListener('blur', onContentBlur, true);
     content.addEventListener('dragstart', onDragStart);
     content.addEventListener('dragover', onDragOver);

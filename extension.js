@@ -2,6 +2,8 @@ const vscode = require('vscode');
 const path = require('path');
 const fs = require('fs');
 const T = require('./media/todo-logic');
+const { sourceLocation, resolveProjectSource } = require('./source-path');
+const { TodoImages, imageFolder } = require('./todo-images');
 
 function activate(context) {
   const provider = new TodoListViewProvider(context.extensionUri);
@@ -32,6 +34,7 @@ class TodoListViewProvider {
     this._extensionUri = extensionUri;
     this._view = undefined;
     this._temporaryTodos = [];
+    this._images = new TodoImages();
     this._pendingAdditions = [];
   }
 
@@ -40,21 +43,36 @@ class TodoListViewProvider {
     webviewView.onDidDispose(() => {
       if (this._view === webviewView) this._view = undefined;
     });
+    const file = todoFilePath();
+    const roots = [vscode.Uri.joinPath(this._extensionUri, 'media')];
+    if (file) roots.push(vscode.Uri.file(imageFolder(file)));
     webviewView.webview.options = {
       enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this._extensionUri, 'media')]
+      localResourceRoots: roots
     };
     webviewView.webview.onDidReceiveMessage((msg) => {
       switch (msg.type) {
         case 'loadTodos': this._sendTodos(); break;
-        case 'saveTodos':
+        case 'saveTodos': {
           // 侧栏失焦保存时，可能还没收到刚从编辑器添加的条目。
-          this._saveTodos([...this._pendingAdditions, ...msg.todos]);
+          const todos = [...this._pendingAdditions, ...msg.todos];
+          try {
+            this._images.save(todoFilePath(), todos, msg.uploads || [], () => this._saveTodos(todos));
+            if (msg.uploads?.length) {
+              webviewView.webview.postMessage({ type: 'imagesSaved', names: msg.uploads.map(u => u.name) });
+            }
+          } catch (e) {
+            vscode.window.showErrorMessage('保存待办失败，' + e.message);
+          }
           break;
+        }
         case 'addedTodo':
           this._pendingAdditions = this._pendingAdditions.filter(t => t.id !== msg.id);
           break;
         case 'openSource': return this._openSource(msg.id);
+        case 'imageError':
+          vscode.window.showWarningMessage('无法读取图片，请粘贴 PNG、JPEG、GIF 或 WebP 图片。');
+          break;
       }
     });
     webviewView.webview.html = this._getHtml(webviewView.webview);
@@ -73,7 +91,7 @@ class TodoListViewProvider {
     let id = Date.now() * 1000;
     while (todos.some(t => t.id === id)) id++;
     const source = {
-      uri: document.uri.toString(),
+      ...sourceLocation(document.uri, vscode.workspace.workspaceFolders),
       name: path.posix.basename(document.uri.path),
       line: selection.start.line + 1
     };
@@ -82,7 +100,12 @@ class TodoListViewProvider {
       vscode.window.showInformationMessage('请先选中非空文本。');
       return;
     }
-    if (!this._saveTodos(next)) return;
+    try {
+      this._saveTodos(next);
+    } catch (e) {
+      vscode.window.showErrorMessage('保存待办失败，' + e.message);
+      return;
+    }
     if (this._view) {
       const todo = next[0];
       this._pendingAdditions.unshift(todo);
@@ -96,8 +119,10 @@ class TodoListViewProvider {
     const todo = todos && todos.find(t => t.id === id);
     if (!todo || !todo.source) return;
     try {
-      const { uri, line } = todo.source;
-      const target = vscode.Uri.parse(uri, true);
+      const target = todo.source.uri.startsWith('./')
+        ? resolveProjectSource(todo.source, vscode.workspace.workspaceFolders)
+        : vscode.Uri.parse(todo.source.uri, true);
+      const uri = target.toString();
       let doc = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri);
       if (!doc) {
         if (target.scheme !== 'file' && target.scheme !== 'vscode-remote') {
@@ -105,7 +130,7 @@ class TodoListViewProvider {
         }
         doc = await vscode.workspace.openTextDocument(target);
       }
-      const row = Math.min(line, doc.lineCount) - 1;
+      const row = Math.min(todo.source.line, doc.lineCount) - 1;
       await vscode.window.showTextDocument(doc, { selection: new vscode.Range(row, 0, row, 0) });
     } catch (e) {
       vscode.window.showWarningMessage('无法跳转到 ' + todo.source.name + '，' + e.message);
@@ -119,7 +144,18 @@ class TodoListViewProvider {
       if (!fs.existsSync(file)) return [];
       const todos = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (!Array.isArray(todos)) throw new Error('应为数组');
-      return T.normalize(todos);
+      const normalized = T.normalize(todos);
+      // 只在内存中转换旧链接，随下一次正常保存落盘。
+      for (const { source } of normalized) {
+        if (!source || !/^(file|vscode-remote):/i.test(source.uri)) continue;
+        try {
+          const target = vscode.Uri.parse(source.uri, true);
+          Object.assign(source, sourceLocation(target, vscode.workspace.workspaceFolders));
+        } catch {
+          // 单个损坏的链接不应阻止读取其他待办。
+        }
+      }
+      return normalized;
     } catch (e) {
       vscode.window.showErrorMessage('读取 .vscode/todos.json 失败，' + e.message);
       return null;
@@ -130,24 +166,24 @@ class TodoListViewProvider {
     const todos = this._readTodos();
     if (!todos) return;
     this._pendingAdditions = [];
-    this._view.webview.postMessage({ type: 'loadedTodos', todos, noWorkspace: !todoFilePath() });
+    const file = todoFilePath();
+    const webview = this._view.webview;
+    this._images.load(todos);
+    webview.postMessage({
+      type: 'loadedTodos', todos, noWorkspace: !file,
+      imageRoot: file ? webview.asWebviewUri(vscode.Uri.file(imageFolder(file))).toString() : '',
+      temporaryImages: file ? [] : [...this._images.temporary]
+    });
   }
 
   _saveTodos(todos) {
     const file = todoFilePath();
     if (!file) {
       this._temporaryTodos = todos;
-      return true;
+      return;
     }
-    try {
-      const dir = path.dirname(file);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(todos, null, 2));
-      return true;
-    } catch (e) {
-      vscode.window.showErrorMessage('保存 .vscode/todos.json 失败，' + e.message);
-      return false;
-    }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(todos, null, 2));
   }
 
   _getHtml(webview) {
@@ -159,7 +195,7 @@ class TodoListViewProvider {
     const csp = [
       "default-src 'none'",
       `style-src ${webview.cspSource}`,
-      `img-src ${webview.cspSource}`,
+      `img-src ${webview.cspSource} blob:`,
       `font-src ${webview.cspSource}`,
       `script-src 'nonce-${nonce}'`
     ].join('; ');

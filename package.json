@@ -1,8 +1,8 @@
 {
   "name": "todolist-max",
   "displayName": "TodoList Max - 分组待办清单",
-  "description": "支持多行正文、编辑器选区创建待办和源码跳转的侧边栏清单，按项目存储，支持分组、标星和拖拽排序。",
-  "version": "0.2.1",
+  "description": "支持多行正文、粘贴图片、编辑器选区创建待办和源码跳转的侧边栏清单，按项目存储，支持分组、标星和拖拽排序。",
+  "version": "0.3.1",
   "publisher": "codetin",
   "license": "MIT",
   "engines": { "vscode": "^1.60.0" },

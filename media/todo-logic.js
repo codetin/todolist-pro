@@ -27,7 +27,29 @@
   }
 
   function editContent(todos, id, content) {
-    return todos.map(t => (t.id === id ? { ...t, content } : t));
+    return editBody(todos, id, content, []);
+  }
+
+  function validImageFile(file) {
+    return typeof file === 'string' && /^[a-f0-9]{32}\.(png|jpg|gif|webp)$/.test(file);
+  }
+
+  // 图片按正文中的 UTF-16 偏移排列，同一位置可连续插入多张。
+  function imageFields(content, images) {
+    if (!Array.isArray(images)) return {};
+    const valid = images.filter(img => img && validImageFile(img.file) &&
+      Number.isInteger(img.offset) && img.offset >= 0 && img.offset <= content.length)
+      .map(({ file, offset }) => ({ file, offset }))
+      .sort((a, b) => a.offset - b.offset);
+    return valid.length ? { images: valid } : {};
+  }
+
+  function editBody(todos, id, content, images) {
+    return todos.map(t => {
+      if (t.id !== id) return t;
+      const { images: previous, ...rest } = t;
+      return { ...rest, content, ...imageFields(content, images) };
+    });
   }
 
   function deleteTodo(todos, id) {
@@ -52,7 +74,12 @@
         id: Number(t.id),
         text: t.text,
         content: typeof t.content === 'string' ? t.content : '',
-        ...(validSource(t.source) ? { source: { uri: t.source.uri, name: t.source.name, line: t.source.line } } : {}),
+        ...imageFields(typeof t.content === 'string' ? t.content : '', t.images),
+        ...(validSource(t.source) ? { source: {
+          uri: t.source.uri, name: t.source.name, line: t.source.line,
+          ...(t.source.uri.startsWith('./') && typeof t.source.folder === 'string' && t.source.folder
+            ? { folder: t.source.folder } : {})
+        } } : {}),
         completed: !!t.completed,
         important: !!t.important,
         createdAt: typeof t.createdAt === 'string' ? t.createdAt : ''
@@ -90,7 +117,7 @@
     return arr;
   }
 
-  const api = { addTodo, addFromSelection, toggleCompleted, editText, editContent, deleteTodo, stats, normalize, incompleteView, completeView, toggleImportant, clearCompleted, reorder };
+  const api = { addTodo, addFromSelection, toggleCompleted, editText, editContent, editBody, validImageFile, deleteTodo, stats, normalize, incompleteView, completeView, toggleImportant, clearCompleted, reorder };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
